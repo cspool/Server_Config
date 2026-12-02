@@ -73,10 +73,11 @@ Orca 未安装、暂时断线或同步失败时，`work` 会警告并继续进�
 ## 官方接口与桥接的分工
 
 ```text
-远端 Orca → Beyond → 官方 Host Orca
-                        ↑
-Host 的 work → orca-sync → 项目／终端登记
-     └──────────────────→ Docker → 容器 tmux → Agent
+电脑 Orca → Beyond 私网 ──────────→ 官方 Host Orca
+手机 Orca → 直连或 Orca Relay ───→ 官方 Host Orca
+                                      ↑
+Host 的 work → orca-sync ─────────→ 项目／终端登记
+     └───────────────────────────→ Docker → 容器 tmux → Agent
 ```
 
 本机官方服务端入口仍是 `ws://192.168.31.116:6768`；配对授权由 Orca 自己管理。
@@ -89,6 +90,41 @@ Host 的 `orca-ide` 仍是官方 CLI。
 
 中文显示由 tmux `-u` 和 `C.UTF-8` 保证。新会话的初始 shell 也显式启用 UTF-8，
 不会受到旧 tmux server 的 POSIX 环境影响；不修改已有 Agent 的环境。
+
+## 连接经验：Orca 与 SSH 使用独立认证
+
+2026-12-02，descfly 通过已配对的 Orca 访问 `windows-server`（保存名 `windows-a`），
+能读取工作区和 Codex 会话；同一阶段的 SSH 登录尚未完成。
+
+| 入口 | 验证的身份 | 执行权限来自哪里 |
+|---|---|---|
+| SSH | 目标 `sshd` 验证系统账户，以及公钥或密码；账户可以是本地或域账户 | 登录后的系统用户 |
+| Orca Server | 验证客户端的设备配对授权，可逐设备撤销 | 目标机器上 Orca 进程的系统用户 |
+| Orca Relay | 还涉及 Orca 账号及中继连接授权 | 转发到目标 Orca，操作权限仍由目标决定 |
+
+**Orca 连接无需先完成 SSH 登录，但操作仍受目标系统用户和机器策略约束。**
+因此，Orca 进程属于公司域用户时，域身份仍可能影响文件和网络资源访问。
+可以记为“SSH 认证系统账户；Orca 认证配对设备”，而不是“个人应用用户 @ IP”或“没有公司域限制”。
+SSH 验证指定的域账户，不是先认证公司、再认证个人。
+参见 [Orca 设备授权](https://orca.dev/docs/remote-servers#access-and-security)。
+
+### 本次实测与待查项
+
+- Windows SSH `22` 端口早期曾超时，后续已收到 OpenSSH banner；Orca `6768` 同时可用。
+- Host 的非交互 SSH 测试停在主机密钥校验：本机尚无目标地址的可信主机密钥记录。
+  该次测试未进入账户认证。用户报告的公司账户登录问题，仍需核对账户类型、凭据和策略。
+- `private key is empty` 应先检查客户端私钥配置；`Identity File` 要选择发起连接设备上的私钥，
+  不是 `.pub` 公钥或账户密码。用户名的反斜杠前缀可能是本机名，也可能是域名。
+- Windows OpenSSH 公钥认证支持本地和传统 AD 域账户，但不支持 Microsoft Entra ID 账户；
+  应先确认账户类型。[微软说明](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement)
+
+排查时分别验证服务端口、SSH 主机指纹及账户认证、Orca 设备授权；使用 Relay 时再检查
+目标 Server 的 Orca 账号登录。Orca 可直连，也可使用支持的 Relay 路径；经过中继不等于认证更弱，
+也不能据此推断每条操作会被厂商审查。[隐私说明](https://orca.dev/privacy)
+
+手机缺少另一台机器的视图，应检查目标 Server 的配对、筛选和路由，不先改 SSH。
+新建 Windows 本地账户是另一个身份，能否接管原公司账户的桌面和 Agent 需要另行验证。
+配对链接、二维码、密码和私钥均不提交到经验文档或仓库。
 
 ## 部署与恢复
 
