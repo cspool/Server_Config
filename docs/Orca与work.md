@@ -208,28 +208,21 @@ SSH 连接：    SSH 客户端  → 系统账户认证 → 以该账户身份在
 直连不要求所有操作经过厂商云端，也不是只要应用账号相同就自动获得任意设备访问权。
 [设备授权](https://orca.dev/docs/remote-servers#access-and-security)、[移动端配对与 Relay](https://orca.dev/docs/mobile#pairing)。
 
-### 本次公司用户场景
+### 公司用户运行 Orca，本地用户通过 SSH 登录
 
-2026-12-02，descfly 通过已配对的 Orca 访问 `windows-server`（保存名 `windows-a`），
-能读取工作区和 Codex 会话；同一阶段的 SSH 登录尚未完成。
-按用户说明，Windows 上运行 Orca 的是已经登录系统的公司用户：
+2026-12-02 首轮检查时，descfly 通过已配对的 Orca 访问 `windows-server`（保存名 `windows-a`），
+能读取工作区和 Codex 会话，但用公司账户 `smart-core0\tangyu` 的 SSH 登录失败。
+后续已核实该账户属于 `smart-core.cn` 域，A 本机域控制器发现返回 `1355`；
+SSH 服务在客户端提交公钥前，因无法解析该账户、生成登录令牌而中断。
 
-- Orca 服务连接沿用这个现有进程的系统身份，不要求远端客户端再做一次该公司账户的 SSH 登录。
-- SSH 则需要通过所指定系统账户的登录认证；若指定域账户，就适用相应的域账户认证规则。
-- Orca 中执行的操作仍受原公司用户的文件、程序、网络资源权限及企业策略限制，配对不会绕过这些限制。
+现已改用非管理员本地账户 `codex-remote` 完成 SSH 密钥登录，descfly 执行
+`ssh windows-server whoami` 返回 `tangyu\codex-remote`，退出码为 `0`。
+可用配置、服务器日志证据、项目目录授权和 B 的独立防火墙案例见
+[Windows SSH 登录排障](WindowsSSH登录排障.md)。
 
-因此，**Orca 服务连接成功和 SSH 登录未完成可以同时发生：两者使用不同的接入授权，
-并非 Orca 已通过或绕过了那次 SSH 认证。**
-
-### 本次实测与待查项
-
-- Windows SSH `22` 端口早期曾超时，后续已收到 OpenSSH banner；Orca `6768` 同时可用。
-- Host 的非交互 SSH 测试停在主机密钥校验：本机尚无目标地址的可信主机密钥记录。
-  该次测试未进入账户认证。用户报告的公司账户登录问题，仍需核对账户类型、凭据和策略。
-- `private key is empty` 应先检查客户端私钥配置；`Identity File` 要选择发起连接设备上的私钥，
-  不是 `.pub` 公钥或账户密码。用户名的反斜杠前缀可能是本机名，也可能是域名。
-- Windows OpenSSH 公钥认证支持本地和传统 AD 域账户，但不支持 Microsoft Entra ID 账户；
-  应先确认账户类型。[微软说明](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement)
+- Orca 服务仍以已登录的公司用户身份运行，操作受这个用户的权限和企业策略约束。
+- 新 SSH 连接以本地账户 `codex-remote` 身份运行，项目访问来自另外授予的目录 ACL。
+- 两种入口既有不同的接入授权，本次还使用了不同的系统执行身份；本地账户登录成功不代表原域账户已恢复。
 
 排查时分别验证服务端口、SSH 主机指纹及账户认证、Orca 设备授权；使用 Relay 时再检查
 目标 Server 的 Orca 账号登录。Orca 可直连，也可使用支持的 Relay 路径；经过中继不等于认证更弱，

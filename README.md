@@ -30,6 +30,9 @@ tmux new -A -s host         # 宿主机会话:同理
 自动同步项目和会话到 Host Orca，再进入。所有已配对客户端可接入同一会话；
 安装、异常处理及官方接口分工见 [Orca 与 work](docs/Orca与work.md)。
 
+**SSH 登录 Windows A**：descfly 使用 `ssh windows-server`，以非管理员本地账户密钥登录；
+域账户解析失败的原因、现役配置与防火墙对照见 [Windows SSH 登录排障](docs/WindowsSSH登录排障.md)。
+
 ### 2. 图形与命令行按需切换,显存可回收
 
 **问题**:GNOME 桌面常驻占用约 1.3 GB 显存;需要时想让给训练任务。
