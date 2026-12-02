@@ -18,7 +18,9 @@ tangyu\codex-remote
 ```
 
 这里 `tangyu` 是目标计算机的名称，不是本次登录的公司账户；SSH 用户是本地账户 `codex-remote`。
-本次问题是 Windows SSH 登录，解决它不依赖 Orca 的配对或多主机视图配置。
+本次问题是 Windows SSH 登录：目标端运行 `sshd`，接收客户端命令或终端输入，并以登录账户身份执行，
+不要求运行 Orca Server。Orca Server 则为多端 Agent 会话提供消息转发和状态共享。
+服务前提、消息流和认证区别见 [Orca Server 与 SSH](Orca与work.md#服务前提与消息流)。
 
 ## 生效的身份、密钥和目录权限
 

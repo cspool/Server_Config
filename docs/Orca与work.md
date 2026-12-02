@@ -177,15 +177,28 @@ systemctl --user daemon-reload
 systemctl --user restart orca-serve.service
 ```
 
-## 认证经验：Orca 内的服务连接与 SSH 连接
+## 服务与认证：Orca Server 连接与 SSH 连接
 
-**Orca Server 连接不需要先通过 SSH 远程登录再操作设备，而是让不同设备上的 Orca 应用传递消息：
-Agent 所在设备的 Orca 收到请求后，由本机的 Orca、终端或 Agent 在本地执行操作，再把结果传回。**
+### 服务前提与消息流
+
+- **Orca Server 连接要求目标设备已经运行 Orca Server**，可以由桌面应用提供，
+  也可以通过 `orca serve` 无窗口运行。它提供多端 Agent 会话的消息转发、状态共享和操作入口。
+  目标设备收到 Orca 请求后，由本机 Orca、终端或 Agent 执行操作，再把结果传回客户端。
+- **SSH 连接要求目标设备已经运行 `sshd`**。SSH 客户端把命令或交互终端输入发送给 `sshd`，
+  `sshd` 在认证后的系统账户身份下启动 shell 或命令，并传回输出；目标端不需要运行 Orca Server。
 
 ```text
-Orca 服务连接：客户端 Orca → 配对授权 → 目标设备 Orca → 本地终端／Agent → 操作目标设备
-SSH 连接：    SSH 客户端  → 系统账户认证 → 以该账户身份在目标设备执行命令
+Orca 服务连接：客户端 Orca → 目标 Orca Server → 本地终端／Agent → 执行操作、传回会话消息和状态
+SSH 连接：    SSH 客户端  → 目标 sshd        → 登录账户的 shell → 执行命令、传回输出
 ```
+
+简记为：**Orca Server 提供多端 Agent 会话的消息转发；sshd 提供远程命令／终端输入的传递和执行。**
+两者的实际操作都在目标设备上执行；Orca 的终端也能执行系统命令。
+Orca Server 连接不要求先通过 SSH 登录；Orca 应用内的 SSH 功能则走 `sshd` 这条路径。
+[官方 Orca 服务说明](https://orca.dev/docs/remote-servers)、
+[微软 OpenSSH 服务说明](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse)。
+
+### 应用授权与系统账户认证
 
 两种入口都在 Orca 中，但授权的对象不同：
 
@@ -196,9 +209,7 @@ SSH 连接：    SSH 客户端  → 系统账户认证 → 以该账户身份在
 - **SSH 连接验证系统账户登录资格。** 客户端向目标 `sshd` 证明自己有权使用指定系统账户，
   认证通过后以该账户身份执行命令。Orca 的 SSH 功能利用这条连接管理远端工作区和 Agent。
   账户可以是本地账户或域账户，认证受该账户适用的系统及企业策略约束。
-
-简记为：**Orca 是应用间传消息、目标设备本地执行；SSH 是以系统账户远程登录执行。**
-[官方服务连接说明](https://orca.dev/docs/remote-servers)、[官方 SSH 连接说明](https://orca.dev/docs/ssh)。
+  [官方 SSH 连接说明](https://orca.dev/docs/ssh)。
 
 ### 应用服务、配对授权和 Relay 账号分开理解
 
