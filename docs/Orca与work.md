@@ -91,7 +91,7 @@ Host 的 `orca-ide` 仍是官方 CLI。
 中文显示由 tmux `-u` 和 `C.UTF-8` 保证。新会话的初始 shell 也显式启用 UTF-8，
 不会受到旧 tmux server 的 POSIX 环境影响；不修改已有 Agent 的环境。
 
-## 连接经验：Orca 与 SSH 使用独立认证
+## 认证经验：Orca 应用授权与 SSH 系统账户登录
 
 2026-12-02，descfly 通过已配对的 Orca 访问 `windows-server`（保存名 `windows-a`），
 能读取工作区和 Codex 会话；同一阶段的 SSH 登录尚未完成。
@@ -115,27 +115,6 @@ Host 的 `orca-ide` 仍是官方 CLI。
 简记为：**SSH 验证系统／域账户；Orca 验证应用的设备授权，执行权限继承运行它的系统用户。**
 参见 [Orca 设备授权](https://orca.dev/docs/remote-servers#access-and-security)。
 
-### Share 授权成功与全局显示是两个验收项
-
-本次 `windows-server`（smartcore）已分享给 descfly，保存名为 `windows-a`。
-descfly 已实测能查询它的“文档分类”工作区和两个 Codex；这项访问授权有效。
-
-```bash
-orca-ide --environment local agent list --json       # descfly 自己的 Agent
-orca-ide --environment windows-a agent list --json   # smartcore 的 Agent
-```
-
-安装版本 1.4.286 的 `agent list` 命令说明明确限定为所选 Orca Host 的工作区，
-不会自动列出其它主机的 Agent。远端结果里的 `hostId: local` 指所选 Server 的本机，
-不是固定指 descfly。Share 不会把 Windows 进程或工作区复制成本机对象。
-
-查看端的“全部主机”聚合视图，与进入单个 `descfly-server` 后看到的本机列表，
-是两个不同范围。Host 可以指定环境读取 smartcore，尚不等于手机只连接 Host 就能
-自动继承该连接并显示全部内容。当前纯服务端没有完成这项端到端聚合验收；
-不能用反复 Share、修 SSH 或重新创建 Agent 来代替。
-如果要求在 descfly 的单一入口中默认显示各 Server，需要另行确认客户端／服务端的
-聚合和转发能力；不能把“授权已建立”写成“所有客户端的全局视图已完成”。
-
 ### 本次实测与待查项
 
 - Windows SSH `22` 端口早期曾超时，后续已收到 OpenSSH banner；Orca `6768` 同时可用。
@@ -150,7 +129,6 @@ orca-ide --environment windows-a agent list --json   # smartcore 的 Agent
 目标 Server 的 Orca 账号登录。Orca 可直连，也可使用支持的 Relay 路径；经过中继不等于认证更弱，
 也不能据此推断每条操作会被厂商审查。[隐私说明](https://orca.dev/privacy)
 
-手机缺少另一台机器的视图，应检查目标 Server 的配对、筛选和路由，不先改 SSH。
 新建 Windows 本地账户是另一个身份，能否接管原公司账户的桌面和 Agent 需要另行验证。
 配对链接、二维码、密码和私钥均不提交到经验文档或仓库。
 
