@@ -88,8 +88,94 @@ Host 的 `orca-ide` 仍是官方 CLI。
 不要仅以 `agent list` 判断是否接入；用终端标签或官方 `terminal list` 查看。
 普通终端仍在 Host，进入 `work` 后才进入容器。
 
+### 容器中已有会话暂时仍需要桥接
+
+2026-12-02 核对当前安装的 Orca **1.4.286**：官方 CLI 可以创建终端并执行
+`docker exec … tmux attach`，但没有找到自动发现、登记和恢复容器中已有 tmux 会话的原生入口。
+官方的 [接入已有 tmux 会话需求 #25344](https://github.com/stablyai/orca/issues/25344)
+仍开放；[Devcontainer GUI PR #6426](https://github.com/stablyai/orca/pull/6426) 和
+[CLI PR #6419](https://github.com/stablyai/orca/pull/6419) 均未合并。
+
+因此保留 `work → orca-sync → 官方终端接口`：自定义部分只负责容器映射、已有会话登记和幂等同步；
+跨设备显示、配对和终端传输使用官方能力。即使将来支持在容器里新建 Agent，
+也要确认能否接入已经运行的 tmux，才能替换这层桥接。
+
 中文显示由 tmux `-u` 和 `C.UTF-8` 保证。新会话的初始 shell 也显式启用 UTF-8，
 不会受到旧 tmux server 的 POSIX 环境影响；不修改已有 Agent 的环境。
+
+## Share 多主机可见性：使用官方完整后端，无需打开 IDE
+
+当前连接路径：
+
+```text
+手机 Orca → descfly-server → 已保存并授权的 windows-a（Windows Server）
+                 └───────→ descfly 本机与容器共享终端
+```
+
+这是官方的多主机视图和手机请求转发，不是另写的聚合脚本。
+在 descfly 中添加其他 Server 的 Share 链接后，手机连接 descfly 可查看这些已连接主机的工作区和 Agent。
+授权仍有方向：这里只使用 descfly 已保存的远端连接，不会因为别人连接了 descfly 就自动获得对方访问权。
+[官方手机多主机视图](https://orca.dev/docs/mobile#what-you-can-do-from-mobile)、
+[官方桌面 Agent Dashboard](https://orca.dev/docs/model/agents-sessions#agent-dashboard)。
+
+### 本次修复与验证
+
+2026-12-02，Windows 桌面后端能通过 `mobileRelay.hosts.list` 提供其他主机列表，
+而 descfly 原先的独立 Node `orcad` 1.4.286 返回空列表；单独访问 Windows 的工作区却成功。
+故障在 Host 后端提供多主机列表的环节，不在 SSH 登录或 Windows Share 配对。
+
+descfly 已改用官方完整安装包的 **Electron 无窗口服务后端**：
+
+- 服务程序：`/opt/Orca/resources/bin/orca-ide`，安装版本 `1.4.286`。
+- 强制后端：`ORCA_SERVE_RUNTIME=electron`；仍执行 `serve --supervise --no-pairing`，不打开 IDE。
+- 显示依赖：官方 `xvfb`；Orca 自动创建虚拟显示，默认关闭 GPU 加速，不依赖 GNOME 或远程桌面。
+- 入口保持 `ws://192.168.31.116:6768`，继续使用 Beyond 私网，不新增 tunnel。
+- 沿用 `~/.config/orca`，保留已有设备授权和终端守护进程；不在运行中的同一 profile 上另开第二个服务。
+
+已通过手机协议路径，经 descfly 读取 Windows 的「文档分类」工作区和两个 Agent；
+随后用户确认手机显示正常。切换时原有 7 个终端句柄均保留。
+验证用的本机自连接 `agentsys` 已移除，避免把 descfly 重复列为自己的远端主机；这与容器默认配置名无关。
+
+### 现役服务配置与恢复
+
+现役用户服务配置归档在 [`shell/systemd/orca-serve.service`](../shell/systemd/orca-serve.service)，
+对应 `~/.config/systemd/user/orca-serve.service`。该配置针对本机地址和用户路径；复制到其他机器前修改这两项。
+完整 Orca `.deb` 与 `xvfb` 用系统包管理器安装，安装需要管理员权限；
+不要关闭 Chromium 沙箱来绕过安装要求。`work` 安装器不安装或切换 Orca 服务。
+
+已有官方完整包、首次部署此服务时：
+
+```bash
+cd ~/server_config
+install -Dm644 shell/systemd/orca-serve.service ~/.config/systemd/user/orca-serve.service
+systemctl --user daemon-reload
+systemctl --user enable --now orca-serve.service
+```
+
+若服务已经运行，应用变更需 `systemctl --user restart orca-serve.service`，客户端会短暂重连。
+本机已启用用户 linger，服务可在未登录桌面时运行。检查运行配置和日志：
+
+```bash
+systemctl --user status orca-serve.service
+systemctl --user cat orca-serve.service
+journalctl --user -u orca-serve.service -n 50 --no-pager
+orca-ide --environment windows-a worktree list --json
+```
+
+最后一条仅验证直连 Windows；判断手机的多主机视图还应检查手机连接 descfly 后的实际显示，
+不能用单主机 `agent list` 的结果代替。暂时看不到时先重连 descfly，检查主机连接状态和工作区筛选，不必重复配对。
+
+本次切换前的配置与持久状态备份在
+`~/.config/orca-headless/before-full-backend-20261202/`。
+恢复旧服务时只先恢复服务文件，不覆盖当前 profile；旧 Node 后端可恢复原本的本机会话入口，
+但会重新失去本次修复的其他主机列表：
+
+```bash
+cp ~/.config/orca-headless/before-full-backend-20261202/orca-serve.service \
+   ~/.config/systemd/user/orca-serve.service
+systemctl --user daemon-reload
+systemctl --user restart orca-serve.service
+```
 
 ## 认证经验：Orca 内的服务连接与 SSH 连接
 
@@ -154,7 +240,7 @@ SSH 连接：    SSH 客户端  → 系统账户认证 → 以该账户身份在
 
 ## 部署与恢复
 
-在 Docker Host 上运行，无需 sudo：
+安装／更新 `work` 桥接脚本时，在 Docker Host 上运行，无需 sudo：
 
 ```bash
 cd ~/server_config
