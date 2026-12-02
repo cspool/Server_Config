@@ -75,7 +75,26 @@
 
 - `-A` = 有则接回、无则新建 → **建和接是同一条命令**,不用先判断
 - `dtm <容器>` 会话名默认 `work`;`dtm <容器> train` 指定名字
+- 快捷入口当前默认使用 `AgentSys_gpu_dev`：`work` 进入或创建 `work`，`work4` 或 `work 4` 进入或创建 `work4`。
+- 通用编号接口为 `work <数字> [容器名]`，例如 `work 12`、`work 12 MLX_chipyard_dev`；无需为新编号再添加函数。有则接回、无则新建。
+- 原用法 `work [容器名]`、`work2 [容器名]`、`work3 [容器名]` 保留；另有 `work1`、`work4`。`work 1`/`work1` 对应 `work1`，与不带参数的 `work` 是不同会话。
+- 新开终端自动生效；已有终端执行 `source ~/.bashrc`。可用 `work --help` 查看语法。
+
+```bash
+work4                     # 默认 AgentSys_gpu_dev 的 work4
+work 4                    # 与 work4 相同
+work 12                   # 任意编号，不再逐个注册
+work 12 MLX_chipyard_dev   # 指定容器的 work12
+work MLX_chipyard_dev      # 原用法不变：该容器的 work
+```
 - 有哪些容器:`dls`
+
+**Host Orca 自动登记**：安装 [Orca 与 work](Orca与work.md) 中的 Host 入口后，
+`work` 会先确认／创建会话，再调用 `orca-sync` 自动登记容器项目及该会话，最后 attach。
+远端 Orca 只需已配对到这台 Host，不必逐个登记容器；普通 Host 终端中也可运行 `work`。
+新容器从 Docker 工作目录及项目 bind mount 自动识别。Orca 不可用时会提示同步未完成，
+但仍允许进入 tmux；恢复后用 `orca-sync` 补同步。`dtm` 保留原有直接 tmux 用法，不额外同步 Orca。
+这只更新 Host 的快捷脚本，不修改 `project-docker-runner` skill 或重建容器。
 
 **会话隔离**:宿主机和每个容器各有独立的 tmux server(socket 分别在
 `/tmp/tmux-1000/` 与各容器的 `/tmp/tmux-0/`,`/tmp` 不共享)。

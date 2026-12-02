@@ -1,0 +1,69 @@
+#!/usr/bin/python3
+"""Launch a configured container terminal from the host Orca runtime."""
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+registry = json.loads((Path.home() / '.config/orca-headless/containers.json').read_text())
+args = sys.argv[1:]
+selector = registry['default']
+if args[:1] == ['--container']:
+    if len(args) < 3:
+        sys.exit('Usage: orca-agentsys [--container NAME] tmux SESSION | AGENT [args]')
+    selector, args = args[1], args[2:]
+if not args:
+    sys.exit('Usage: orca-agentsys [--container NAME] tmux SESSION | AGENT [args]')
+if selector not in registry['containers']:
+    sys.exit('Unknown container in containers.json: ' + selector)
+config = registry['containers'][selector]
+kind, args = args[0], args[1:]
+if sys.argv[1:2] != ['--container'] and os.environ.get('ORCA_PANE_KEY'):
+    matches = []
+    for name, candidate in registry['containers'].items():
+        root = Path(candidate['hostPath']).resolve()
+        if Path.cwd().is_relative_to(root):
+            matches.append((len(root.parts), name))
+    if matches:
+        depth = max(item[0] for item in matches)
+        closest = [name for length, name in matches if length == depth]
+        if len(closest) != 1:
+            sys.exit('Several containers map this project; specify --container NAME.')
+        selector = closest[0]
+        config = registry['containers'][selector]
+commands = {**registry['commands'], **config.get('commands', {})}
+workdir = config['workdir']
+if kind == 'tmux':
+    if len(args) != 1 or not re.fullmatch(r'\$\d+', args[0]):
+        sys.exit('Specify a tmux session ID printed by orca-import-tmux.')
+    command = ['env', '-u', 'TMUX', '/usr/bin/tmux', '-u', '-S', config['tmuxSocket'],
+               'attach-session', '-E', '-t', args[0]]
+elif kind in commands:
+    command = commands[kind] + args
+    # Map an Orca host project subdirectory to the same mounted container directory.
+    if os.environ.get('ORCA_PANE_KEY') and not any(a in args for a in ['--version', '--help']):
+        try:
+            relative = Path.cwd().relative_to(Path(config['hostPath']).resolve())
+        except ValueError:
+            sys.exit('This host workspace is not mapped into ' + config['container'] +
+                     '; open its registered project or configure its mounted path.')
+        workdir = str(Path(config['workdir']) / relative)
+else:
+    sys.exit('Unknown container command: ' + kind)
+
+docker = ['/usr/bin/docker', 'exec', '-i']
+if sys.stdin.isatty():
+    docker.append('-t')
+docker += ['--user', config['user'], '--workdir', workdir,
+           '--env', 'HOME=' + config['home'],
+           '--env', 'CODEX_HOME=' + config.get('codexHome', config['home'] + '/.codex'),
+           '--env', 'LANG=' + config.get('locale', 'C.UTF-8'),
+           '--env', 'LC_ALL=' + config.get('locale', 'C.UTF-8'),
+           '--env', 'TERM=' + os.environ.get('TERM', 'xterm-256color')]
+for name in ['ORCA_PANE_KEY', 'ORCA_AGENT_PANE', 'ORCA_AGENT_HOOK_PORT',
+             'ORCA_AGENT_HOOK_TOKEN', 'ORCA_AGENT_HOOK_TRANSPORT', 'ORCA_AGENT_HOOK_URL']:
+    if name in os.environ:
+        docker += ['--env', name]
+docker += [config['container']] + command
+os.execv(docker[0], docker)

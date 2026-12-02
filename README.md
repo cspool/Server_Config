@@ -26,6 +26,10 @@ tmux new -A -s host         # 宿主机会话:同理
 
 会话消失只剩三种原因:自己 `exit`、容器停止、主机重启。关编辑器、断网、切模式都不影响。
 
+**Orca 统一入口**：Host 输入 `work 12 容器名`，会先创建／选择 tmux 会话、
+自动同步项目和会话到 Host Orca，再进入。所有已配对客户端可接入同一会话；
+安装、异常处理及官方接口分工见 [Orca 与 work](docs/Orca与work.md)。
+
 ### 2. 图形与命令行按需切换,显存可回收
 
 **问题**:GNOME 桌面常驻占用约 1.3 GB 显存;需要时想让给训练任务。
@@ -185,6 +189,8 @@ openvpn3 相关步骤在 `net-reset.sh`、撤销脚本、`netstat-paper` 里**�
 |---|---|
 | `dls` | 列出开发容器 |
 | `dtm <容器> [会话]` | 进容器 tmux(建或接,幂等) |
+| `work [容器]` / `work <数字> [容器]` | 创建／接回 tmux，进入前自动同步 Host Orca；当前默认 `AgentSys_gpu_dev`，保留 `work1/2/3/4` |
+| `orca-sync [容器] [--session 会话]` | 单独补登记容器项目及已有 tmux；重复调用不重复创建入口 |
 | `dtl <容器>` | 列出该容器的 tmux 会话 |
 | `dsh <容器>` | 容器里开个临时 shell(断开即死) |
 | `tmux new -A -s <名>` | 宿主机 tmux(建或接) |
