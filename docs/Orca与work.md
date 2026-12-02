@@ -115,6 +115,27 @@ Host 的 `orca-ide` 仍是官方 CLI。
 简记为：**SSH 验证系统／域账户；Orca 验证应用的设备授权，执行权限继承运行它的系统用户。**
 参见 [Orca 设备授权](https://orca.dev/docs/remote-servers#access-and-security)。
 
+### Share 授权成功与全局显示是两个验收项
+
+本次 `windows-server`（smartcore）已分享给 descfly，保存名为 `windows-a`。
+descfly 已实测能查询它的“文档分类”工作区和两个 Codex；这项访问授权有效。
+
+```bash
+orca-ide --environment local agent list --json       # descfly 自己的 Agent
+orca-ide --environment windows-a agent list --json   # smartcore 的 Agent
+```
+
+安装版本 1.4.286 的 `agent list` 命令说明明确限定为所选 Orca Host 的工作区，
+不会自动列出其它主机的 Agent。远端结果里的 `hostId: local` 指所选 Server 的本机，
+不是固定指 descfly。Share 不会把 Windows 进程或工作区复制成本机对象。
+
+查看端的“全部主机”聚合视图，与进入单个 `descfly-server` 后看到的本机列表，
+是两个不同范围。Host 可以指定环境读取 smartcore，尚不等于手机只连接 Host 就能
+自动继承该连接并显示全部内容。当前纯服务端没有完成这项端到端聚合验收；
+不能用反复 Share、修 SSH 或重新创建 Agent 来代替。
+如果要求在 descfly 的单一入口中默认显示各 Server，需要另行确认客户端／服务端的
+聚合和转发能力；不能把“授权已建立”写成“所有客户端的全局视图已完成”。
+
 ### 本次实测与待查项
 
 - Windows SSH `22` 端口早期曾超时，后续已收到 OpenSSH banner；Orca `6768` 同时可用。
